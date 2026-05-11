@@ -11,7 +11,9 @@ Original version (c)2001 Hochschule fr Technik+Architektur Luzern
 Fachstelle Elektronik 6048 Horw, Switzerland Slightly modified by Alan
 Blankman, LeCroy Corporation, 2006
 
-Further elements for the code were taken from pylecroy, written by Steve Bian
+Further elements for the code were taken from
+ - pylecroy, written by Steve Bian.
+ - lecroyutils https://github.com/sibartel/lecroyutils/blob/main/src/lecroyutils/data.py
 
 A useful resource for modifications is the LeCroy Remote Control Manual
 available at
@@ -103,7 +105,7 @@ License
 
 MIT License
 
-Copyright (c) 2018-2021 Benno Meier, Jeroen van Oorschot
+Copyright (c) 2018-2026 Benno Meier, Jeroen van Oorschot
 
 Permission is hereby granted, free of charge, to any person obtaining a
 copy of this software and associated documentation files (the

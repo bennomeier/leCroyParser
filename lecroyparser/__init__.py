@@ -16,7 +16,7 @@ Further elements for the code were taken from pylecroy, written by Steve Bian
 lecroyparser defines the ScopeData object.
 Tested in Python 2.7 and Python 3.6
 
-Updated 2020 Jeroen van Oorschot, Eindhoven University of Technology
+Updated 2020-2026 Jeroen van Oorschot, Eindhoven University of Technology
 """
 
 import sys
@@ -108,27 +108,37 @@ class ScopeData(object):
         self.instrumentName = self.parseString(76)
         self.instrumentNumber = self.parseInt32(92)
 
-        self.traceLabel = "NOT PARSED"
+        self.traceLabel = self.parseString(96,16)
         self.waveArrayCount = self.parseInt32(116)
+        self.sequenceSegments=self.parseInt32(144)
 
         self.verticalGain = self.parseFloat(156)
         self.verticalOffset = self.parseFloat(160)
+        self.verticalMax = self.verticalGain * self.parseFloat(164) - self.verticalOffset  # highest allowed value
+        self.verticalMin = self.verticalGain * self.parseFloat(168) - self.verticalOffset  # lowest allowed value
 
         self.nominalBits = self.parseInt16(172)
 
         self.horizInterval = self.parseFloat(176)
         self.horizOffset = self.parseDouble(180)
 
-        self.vertUnit = "NOT PARSED"
-        self.horUnit = "NOT PARSED"
+        self.vertUnit = self.parseString(196, 48)
+        self.horUnit = self.parseString(244, 48)
+        self.samplingRate = 1/self.horizInterval
 
-        self.sequenceSegments=self.parseInt32(144)
 
         self.triggerTime = self.parseTimeStamp(296, secondDigits = secondDigits)
         self.recordType = recordTypeList[self.parseInt16(316)]
         self.processingDone = processingList[self.parseInt16(318)]
         self.timeBase = self.parseTimeBase(324)
+
         self.verticalCoupling = verticalCouplingList[self.parseInt16(326)]
+        self.probeAttenuation = self.parseFloat(328)
+        self.fixedVerticalGainIndex = self.parseInt16(332)
+        self.fixedVerticalGain = self.parseVerticalGain(self.fixedVerticalGainIndex)
+        self.fixedVerticalGainString = self.float_to_eng(self.fixedVerticalGain)+self.vertUnit+'/div'
+        self.gainWithProbe = self.float_to_eng(self.fixedVerticalGain * self.probeAttenuation)+self.vertUnit+'/div'
+
         self.bandwidthLimit = bandwidthLimitList[self.parseInt16(334)]
         self.waveSource = waveSourceList[self.parseInt16(344)]
 
@@ -141,6 +151,13 @@ class ScopeData(object):
 
         # now scale the ADC values
         y = self.verticalGain * np.array(y) - self.verticalOffset
+        # If signal exceeds osci display grid: clipped_soft. If signal hits the maximum value limit: clipped_hard.
+        self.isSoftClipped = np.logical_or(np.amax(y, 0) > self.verticalMax, np.amin(y, 0) < self.verticalMin)
+        # Experimental! Tested only with HDO4104 https://github.com/sibartel/lecroyutils/blob/main/src/lecroyutils/data.py#L140
+        # self.clipped_hard = np.logical_or(np.amax(self.y, 0) >= self.vertical_gain * (
+        #                                       32752 if self._comm_type == 1 else 127) - self.vertical_offset,
+        #                                   np.amin(self.y, 0) <= self.vertical_gain * (
+        #                                       -32768 if self._comm_type == 1 else -128) - self.vertical_offset)
 
         x = np.linspace(0, self.waveArrayCount * self.horizInterval,
                         num=self.waveArrayCount) + self.horizOffset
@@ -212,6 +229,29 @@ class ScopeData(object):
             return "{} ".format(value) + unit.strip() + "s/div"
         elif timeBaseNumber == 100:
             return "EXTERNAL"
+
+    def parseVerticalGain(self, verticalGainIndex):
+        """
+        Parses the vertical gain value based on the given index. Similar to parseTimeBase.
+
+        :param verticalGainIndex: An integer index representing the fixed vertical gain.
+        :return: The calculated vertical gain as a float.
+        """
+        divisions = [1, 2, 5]
+        mant = divisions[verticalGainIndex % 3]
+        exp = int(verticalGainIndex / 3)-6
+        return mant*10**exp
+
+    def float_to_eng(self, num):
+        ex=int(np.floor(np.log10(num)))
+        exeng=ex-int(ex%3)
+        if exeng<-18: exeng=-18
+        if exeng>18: exeng=18
+        mant= num / 10 ** exeng
+
+        prefix=('afpnum kMGPE')
+        return '{:.0f}{}'.format(mant, prefix[int((exeng+18)/3)])
+
 
     def __repr__(self):
         string = "Le Croy Scope Data\n"
